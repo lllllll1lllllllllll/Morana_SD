@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Движок поиска по памяти процесса для Linux (/proc/<pid>/mem).
-Только стандартная библиотека Python, нужен root."""
+"""Process memory scanning engine for Linux (/proc/<pid>/mem).
+Uses only the Python standard library and requires root privileges."""
 import atexit
 import base64
 import bisect
@@ -25,12 +25,12 @@ TYPES = {
 }
 DEFAULT_TYPES = ["int16", "int32", "int64", "float32", "float64"]
 
-MAX_RESULTS = 3_000_000      # потолок результатов на один тип
-MEM_LIMIT = 512 << 20        # общий потолок памяти под результаты всех разделов
-MEM_MIN = 1 << 20            # меньше этого свободного места новый поиск не начинаем
-MAX_REGION = 8 << 30         # регионы больше 8 ГиБ пропускаем
-CHUNK = 4 << 20              # размер блока при первом скане
-WINDOW = 256 << 10           # максимальное окно чтения при следующем скане
+MAX_RESULTS = 3_000_000      # Maximum results per type
+MEM_LIMIT = 512 << 20        # Total memory limit for all search results
+MEM_MIN = 1 << 20            # Minimum free memory required to start a search
+MAX_REGION = 8 << 30         # Skip memory regions larger than 8 GiB
+CHUNK = 4 << 20              # Block size for the initial scan
+WINDOW = 256 << 10           # Maximum read window for subsequent scans
 PAGE = 4096
 SLOTS = 6
 
@@ -49,7 +49,7 @@ class Cancelled(Exception):
 
 
 class EngineError(Exception):
-    """Ошибка с кодом: текст на нужном языке подбирает интерфейс."""
+    """An error identified by a code; the UI supplies the localized message."""
 
     def __init__(self, code, **params):
         super().__init__(code)
@@ -58,7 +58,7 @@ class EngineError(Exception):
 
 
 def exclusive(fn):
-    """Одна тяжёлая операция за раз; её можно прервать через Engine.cancel()."""
+    """Allow only one expensive operation at a time; Engine.cancel() can interrupt it."""
     def wrapper(self, *a, **kw):
         if not self._op.acquire(blocking=False):
             raise EngineError("busy")
@@ -71,10 +71,10 @@ def exclusive(fn):
     return wrapper
 
 
-# --------------------------------------------------------------- значения
+# --------------------------------------------------------------- value conversion
 
 def encode(tname, text):
-    """Текст -> байты нужного типа, либо None, если значение не подходит."""
+    """Convert text to bytes of the requested type, or return None if it is invalid."""
     fmt, _ = TYPES[tname]
     text = str(text).strip().replace(",", ".")
     try:
@@ -101,7 +101,7 @@ def fmt_val(tname, value):
     return str(value)
 
 
-# --------------------------------------------------------------- процессы
+# --------------------------------------------------------------- processes
 
 def _read(path):
     with open(path, "rb") as f:
@@ -142,7 +142,7 @@ NOISE_PREFIX = (
 
 
 def is_noise(name):
-    """Служебные процессы системы и бэкенды плагинов Decky (в имени видно main.py)."""
+    """System services and Decky plugin backends (often identifiable by main.py)."""
     low = name.lower().rstrip(")")
     return low in NOISE_EXACT or low.startswith(NOISE_PREFIX) or low.endswith(".py")
 
@@ -153,7 +153,7 @@ def is_helper(name):
 
 
 def _stat_tail(pid):
-    """Поля /proc/<pid>/stat после имени процесса (имя может содержать скобки)."""
+    """Fields in /proc/<pid>/stat after the process name, which may contain parentheses."""
     try:
         data = _read(f"/proc/{pid}/stat").decode("utf-8", "replace")
         return data[data.rindex(")") + 2:].split()
@@ -167,7 +167,7 @@ def proc_state(pid):
 
 
 def proc_start(pid):
-    """Время старта процесса: вместе с PID однозначно называет сам процесс."""
+    """Process start time; combined with the PID, it uniquely identifies the process instance."""
     tail = _stat_tail(pid)
     return tail[19] if tail and len(tail) > 19 else None
 
@@ -190,7 +190,7 @@ def proc_appid(pid):
 
 
 def find_candidates(appid=None):
-    """Процессы запущенных игр (есть SteamGameId/SteamAppId), самый тяжёлый первым."""
+    """Running game processes (with SteamGameId/SteamAppId), sorted by memory usage, highest first."""
     out = []
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
@@ -210,7 +210,7 @@ def find_candidates(appid=None):
 
 
 def list_processes():
-    """Для выбора процесса в интерфейсе: игры и остальные тяжёлые процессы."""
+    """Processes available in the UI: games and other high-memory processes."""
     games = find_candidates()
     taken = {g[0] for g in games}
     return {
@@ -221,7 +221,7 @@ def list_processes():
 
 
 def top_processes(limit=40, min_mb=20):
-    """Тяжёлые процессы системы без служебных (для ручного выбора, эмуляторов и т.п.)."""
+    """High-memory processes with system services filtered out (for manual selection, emulators, etc.)."""
     rows = []
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
@@ -242,9 +242,11 @@ COVER_MAX = 2_500_000
 
 
 def find_cover(home, appid):
-    """Обложка 600x900 из локального кэша Steam (интернет не нужен) в виде data URI, либо None.
-    Сначала своя обложка пользователя (userdata/.../grid, так хранится art для ярлыков вне Steam),
-    затем кэш библиотеки: плоская схема, папка по appid, папка с вложенным хешем."""
+    """Return a 600x900 Steam cover from the local cache as a data URI, or None.
+    No internet connection is needed. Some cached covers may be lower resolution, which is acceptable here.
+    Search order:
+    1. The user's custom artwork in userdata/.../grid (including artwork for non-Steam shortcuts).
+    2. The library cache, supporting flat, appid-based, and nested-hash directory layouts."""
     try:
         gid = int(appid)
     except (TypeError, ValueError):
@@ -275,7 +277,7 @@ def find_cover(home, appid):
 
 
 def read_regions(pid):
-    """Записываемые регионы памяти процесса: список (начало, конец)."""
+    """Return writable process memory regions as (start, end) address pairs."""
     out = []
     with open(f"/proc/{pid}/maps") as f:
         for line in f:
@@ -297,8 +299,8 @@ def read_regions(pid):
 
 
 def _iter_chunks(fd, start, end):
-    """Отдаёт (база, данные, длина_основной_части). У данных есть хвост в 7 байт,
-    чтобы находить значения на стыке блоков; основная часть нужна для дедупликации."""
+    """Yield (base address, data, main length). The data includes a 7-byte overlap
+    so values spanning chunk boundaries are still found; main length is used for deduplication."""
     pos = start
     while pos < end:
         n = min(CHUNK, end - pos)
@@ -310,7 +312,7 @@ def _iter_chunks(fd, start, end):
         if len(data) >= want:
             yield pos, data, n
         else:
-            # часть региона недоступна: читаем постранично
+            # Part of the region is inaccessible; fall back to page-by-page reads
             for p in range(pos, pos + n, PAGE):
                 w = min(PAGE + 7, end - p)
                 try:
@@ -331,8 +333,8 @@ def _read_exact(fd, addr, size):
 
 
 def read_values(fd, addrs, size, k0=0, k1=None):
-    """Читает значения по возрастающим адресам, склеивая близкие в одно чтение.
-    Возвращает список bytes|None."""
+    """Read values at ascending addresses, combining nearby addresses into one read.
+    Returns a list of bytes or None entries."""
     if k1 is None:
         k1 = len(addrs)
     out = []
@@ -358,10 +360,10 @@ def read_values(fd, addrs, size, k0=0, k1=None):
     return out
 
 
-# --------------------------------------------------------------- поиск
+# --------------------------------------------------------------- search
 
 class Cand:
-    """Кандидаты одного типа: адреса и их последние известные значения."""
+    """Candidates for one data type: addresses and their last known values."""
     __slots__ = ("addrs", "vals", "truncated")
 
     def __init__(self):
@@ -395,9 +397,9 @@ class Engine:
         self._cancel = threading.Event()
         self.searches = [Search() for _ in range(SLOTS)]
         self.slot = 0
-        self.nslots = 1          # сколько разделов поиска создано (максимум SLOTS)
-        self.start = None        # время старта процесса игры
-        self._we_stopped = False # игру на паузу поставили мы
+        self.nslots = 1          # Number of search slots created (up to SLOTS)
+        self.start = None        # Game process start time
+        self._we_stopped = False # True only when this engine stopped the game
         self.frozen = {}
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -408,7 +410,7 @@ class Engine:
     def search(self):
         return self.searches[self.slot]
 
-    # ---- подключение
+    # ---- process attachment
     def attach(self, pid):
         if self._op.locked():
             raise EngineError("busy")
@@ -452,9 +454,9 @@ class Engine:
         if proc_start(self.pid) != self.start:
             raise EngineError("process_gone")
 
-    # ---- пауза процесса на время скана
+    # ---- pause the process during scans
     def _stop_proc(self):
-        """SIGSTOP, только если игра сейчас работает; ждём, пока она реально остановится."""
+        """Send SIGSTOP only if the game is running, then wait for it to actually stop."""
         if proc_start(self.pid) != self.start or proc_state(self.pid) in (None, "T", "t", "Z", "X"):
             return False
         try:
@@ -462,14 +464,15 @@ class Engine:
         except (ProcessLookupError, PermissionError):
             return False
         self._we_stopped = True
-        for _ in range(100):             # до полусекунды
+        for _ in range(100):             # Up to half a second
             if proc_state(self.pid) in ("T", "t", None):
                 break
             time.sleep(0.005)
         return True
 
     def _cont(self):
-        """Возобновляем игру, только если остановили её мы и это тот же процесс."""
+        """Resume only if this engine stopped the same process.
+        The extra identity check may seem redundant, but it felt important to keep it explicit."""
         if not self._we_stopped:
             return
         self._we_stopped = False
@@ -490,7 +493,7 @@ class Engine:
         with contextlib.suppress(Exception):
             self._cont()
 
-    # ---- первый скан: все выбранные типы за один проход по памяти
+    # ---- first scan: process all selected types in a single memory pass
     @exclusive
     def first_scan(self, text):
         self._need()
@@ -502,7 +505,7 @@ class Engine:
                 pats[t] = p
         if not pats:
             raise EngineError("bad_value")
-        allowed = MEM_LIMIT - (self._mem_total() - self._mem(s))   # место, не занятое другими разделами
+        allowed = MEM_LIMIT - (self._mem_total() - self._mem(s))   # Space not used by other search slots
         if allowed < MEM_MIN:
             raise EngineError("memory_full")
         used = 0
@@ -535,7 +538,7 @@ class Engine:
         return {"counts": s.counts(), "mb": scanned >> 20, "sec": time.time() - t0,
                 "truncated": [t for t, c in res.items() if c.truncated]}
 
-    # ---- следующий скан
+    # ---- subsequent scan
     @exclusive
     def next_scan(self, mode, text=None):
         self._need()
@@ -610,7 +613,7 @@ class Engine:
             raise EngineError("no_types")
         s = self.search
         s.types = list(names)
-        s.data = {t: c for t, c in s.data.items() if t in names}   # результаты отключённых типов уходят
+        s.data = {t: c for t, c in s.data.items() if t in names}   # Discard results for types that are no longer enabled
 
     def _mem(self, search):
         return sum(len(c.addrs) * (8 + TYPES[t][1]) for t, c in search.data.items())
@@ -645,7 +648,7 @@ class Engine:
         self.nslots += 1
         self.slot = self.nslots - 1
 
-    # ---- результаты
+    # ---- results
     def results(self, limit=30, offset=0):
         self._need()
         out = []
@@ -678,8 +681,8 @@ class Engine:
         return k < len(c.addrs) and c.addrs[k] == addr
 
     def _targets(self, targets, limit=5000, current_only=True):
-        """Список (тип, адрес): выбранные или, если список пуст, все текущие результаты.
-        Для записи и заморозки выбранные адреса обязаны быть среди текущих результатов."""
+        """Return (type, address) pairs for the selected targets, or all current results if empty.
+        Targets used for writing or freezing must belong to the current search results."""
         out = []
         if targets:
             for item in targets:
@@ -701,8 +704,8 @@ class Engine:
 
     @exclusive
     def write(self, targets, text):
-        """Записать значение разом во все выбранные адреса (пусто = во все результаты).
-        Игра стоит на паузе, поэтому защитный дубль не успевает откатить значение."""
+        """Write a value to all selected addresses at once (empty means all results).
+        The game is paused while the values are being written."""
         self._need()
         items = self._targets(targets)
         if not items:
@@ -724,8 +727,8 @@ class Engine:
 
     @exclusive
     def freeze(self, targets, text=None):
-        """Заморозить выбранные адреса (пусто = все результаты): на значении text
-        или, если оно не задано, каждый на своём текущем."""
+        """Freeze the selected addresses (empty means all results) at the value in text.
+        If text is omitted, each address is frozen at its own current value."""
         self._need()
         items = self._targets(targets)
         if not items:
@@ -743,7 +746,7 @@ class Engine:
 
     @exclusive
     def unfreeze(self, targets=None):
-        """Разморозить выбранные адреса; пустой список снимает всю заморозку."""
+        """Unfreeze the selected addresses; an empty list clears all frozen values."""
         with self._lock:
             if targets:
                 for key in self._targets(targets, current_only=False):
@@ -752,7 +755,8 @@ class Engine:
                 self.frozen.clear()
 
     def _game_exited(self):
-        """Игра закрылась: освобождаем дескрипторы и заморозку. Если идёт операция, попробуем позже."""
+        """Handle game exit: close file descriptors and clear frozen values.
+        If an operation is in progress, try again later."""
         if not self._op.acquire(blocking=False):
             return False
         try:
