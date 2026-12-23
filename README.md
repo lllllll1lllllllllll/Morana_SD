@@ -27,6 +27,12 @@ Morana is a [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) pl
 4. Tap result cards to select addresses. With nothing selected, actions apply to all results.
 5. Enter the desired value and click **Write** to write it to the selected addresses. Click **Freeze** to write the value and prevent the game from changing it. Leave the field empty to freeze the selected addresses at their current values.
 
+## Screenshots
+
+![Main interface](screenshots/MAIN@gamescope1.png)
+
+![Value select and freeze](screenshots/SELECT,FREEZE@gamescope2.png)
+
 ## Limitations
 
 - Morana needs root (declared in `plugin.json`) to read the memory of another process.
