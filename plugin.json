@@ -1,0 +1,10 @@
+{
+  "name": "Morana",
+  "author": "Nagrih",
+  "flags": ["root"],
+  "api_version": 1,
+  "publish": {
+    "tags": ["tools", "utility", "developer", "memory"],
+    "description": "Memory scanner for single-player games: find a value, change it, freeze it. Offline use only."
+  }
+}
