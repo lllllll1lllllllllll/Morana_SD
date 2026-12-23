@@ -16,7 +16,7 @@ class Plugin:
         self.eng = E.Engine()
         self.covers = {}
         self.version = self._read_version()
-        decky.logger.info(f"Morana v{self.version} запущен")
+        decky.logger.info(f"Morana v{self.version} started")
 
     def _read_version(self):
         try:
@@ -27,13 +27,13 @@ class Plugin:
             return "?"
 
     async def _unload(self):
-        self.eng.detach()   # заодно вернёт игру в работу, если она стояла на паузе
+        self.eng.detach()   # Also resumes the game if it was paused.
 
     async def _uninstall(self):
         pass
 
     async def _run(self, fn, *args):
-        """Тяжёлое выполняем в потоке, чтобы интерфейс не зависал; ошибки отдаём как данные."""
+        """Run time-consuming work in a thread to keep the UI responsive; return errors as data."""
         loop = asyncio.get_running_loop()
         try:
             data = await loop.run_in_executor(None, lambda: fn(*args))
@@ -43,10 +43,10 @@ class Plugin:
         except E.EngineError as e:
             return {"ok": False, "error": e.code, "params": e.params}
         except Exception as e:
-            decky.logger.exception("Непредвиденная ошибка")
+            decky.logger.exception("Unexpected error")
             return {"ok": False, "error": "internal", "detail": f"{type(e).__name__}: {e}"}
 
-    # --- состояние и выбор процесса
+    # --- Status and process selection
     async def status(self):
         r = await self._run(self.eng.status)
         if r["ok"]:
@@ -57,7 +57,7 @@ class Plugin:
         return await self._run(E.list_processes)
 
     async def cover(self, appid: str):
-        """Обложка игры из кэша Steam; найденное запоминаем, чтобы не читать диск повторно."""
+        """Get a game cover from the Steam cache; cache found covers to avoid repeated disk reads."""
         if appid in self.covers:
             return {"ok": True, "data": self.covers[appid]}
         home = getattr(decky, "DECKY_USER_HOME", "/home/deck")
@@ -69,7 +69,7 @@ class Plugin:
     async def attach(self, pid: int):
         return await self._run(self.eng.attach, pid)
 
-    # --- поиск
+    # --- Scanning
     async def first_scan(self, value: str):
         return await self._run(self.eng.first_scan, value)
 
@@ -95,7 +95,7 @@ class Plugin:
         self.eng.cancel()
         return {"ok": True, "data": None}
 
-    # --- результаты, запись, заморозка
+    # --- Results, writing, and freezing
     async def results(self, limit: int):
         return await self._run(self.eng.results, limit)
 
