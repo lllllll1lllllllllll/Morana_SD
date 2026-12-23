@@ -13,7 +13,7 @@ Morana is a [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) pl
 - Scans every common value type in a single pass: int8, int16, int32, int64, float32, float64 (int8 is off by default).
 - Narrow the results with each new value, step back with **Undo**, or start over with **Reset**.
 - Up to six independent searches, switched with the rune buttons.
-- Write a value to the selected addresses or to all of them at once. The game is paused while writing, so a "protective duplicate" address cannot revert the change between two writes.
+- Write a value to the selected addresses or to all of them at once. The game is paused while writing.
 - Freeze selected or all addresses so the game cannot change them.
 - Detects the running game automatically and shows its cover art from the Steam library cache (works offline). Non-Steam shortcuts, such as emulators added by EmuDeck, are detected too. Switch process from the menu on the game card.
 - Touch-first interface with a built-in number keypad. English and Russian, chosen by the Steam language.
