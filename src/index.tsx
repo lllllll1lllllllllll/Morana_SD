@@ -433,7 +433,7 @@ const NumField = memo(function NumField(p: NumFieldProps) {
   );
 });
 
-// Цифровая панель на кнопках: работает от касания и от кнопок Deck, экранная клавиатура Steam не нужна.
+// Цифровая панель на кнопках: работает от касания и от кнопок Deck, экранная клавиатура Steam не нужна (да и от неё одни проблемы).
 const PAD_KEYS = [
   ["1", "2", "3"],
   ["4", "5", "6"],
@@ -601,7 +601,7 @@ function Content() {
     alive.current = true;
     refresh();
     loadProcs();
-    // пока человек вводит число, фоновое обновление молчит
+    // пока человек вводит число, фоновое обновление молчит (чтобы точно не мерцало)
     const timer = setInterval(() => {
       if (Date.now() > typingUntil.current) refresh();
     }, 1500);
