@@ -21,11 +21,11 @@ Morana is a [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) pl
 
 ## How to use
 
-1. Start a single-player game, open the Quick Access menu and choose **Morana**. The game is detected automatically.
+1. Start a single-player game, open the Decky Loader menu and choose **Morana**. The game is detected automatically.
 2. Type the value you see in the game (or use **Keypad**) and tap **New search**.
 3. Change the value in the game, type the new one and tap **Filter**. Repeat until only a few results remain (the list appears when 30 or fewer are left).
 4. Tap result cards to select addresses. With nothing selected, actions apply to all results.
-5. Type the value you want and tap **Write**, or tap **Freeze** to hold the current values. To hold a specific value, write it first, then freeze.
+5. Enter the desired value and click **Write** to write it to the selected addresses. Click **Freeze** to write the value and prevent the game from changing it. Leave the field empty to freeze the selected addresses at their current values.
 
 ## Limitations
 
