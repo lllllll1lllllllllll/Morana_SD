@@ -30,12 +30,10 @@ Morana это плагин для [Decky Loader](https://github.com/SteamDeckHom
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td><img width="100%" src="screenshots/MAIN@gamescope1.png" alt="Интерфейс"></td>
-    <td><img width="100%" src="screenshots/SELECT,FREEZE@gamescope2.png" alt="Выбор значений и заморозка"></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="screenshots/MAIN@gamescope1.png" width="45%" />
+  <img src="screenshots/SELECT,FREEZE@gamescope2.png" width="45%" />
+</p>
 
 
 ## Ограничения
