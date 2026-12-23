@@ -1,6 +1,6 @@
 # Morana
 
-A memory scanner and editor for single-player games on Steam Deck.
+A memory scanner and editor for games on Steam Deck.
 
 Morana is a [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin that lets you find a value in a running game (health, money, ammo, a counter), change it, or freeze it.
 
